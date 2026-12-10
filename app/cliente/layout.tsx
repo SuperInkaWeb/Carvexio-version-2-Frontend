@@ -20,6 +20,13 @@ export default function ClienteLayout({ children }: { children: React.ReactNode 
       return;
     }
 
+    // Solo CLIENTE (o ADMIN) pueden acceder al panel de cliente
+    const roles = (user["https://api.carvexio.com/roles"] as string[]) || [];
+    if (!roles.includes("CLIENTE") && !roles.includes("ADMIN")) {
+      router.replace("/");
+      return;
+    }
+
     setLoadingProfile(true);
     apiFetch<UserProfile>("/users/me")
       .then(p => setProfile(p))
