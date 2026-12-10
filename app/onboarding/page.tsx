@@ -13,11 +13,12 @@ export default function OnboardingPage() {
       setSelecting(role);
       setError(null);
 
-      const res = await fetch("/api/auth/set-role", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
-      });
+      // La escritura del rol la hace el backend (fuente de verdad en Auth0);
+      // el proxy /api/backend adjunta el token de acceso automáticamente.
+      const res = await fetch(
+        `/api/backend/users/me/role?role=${encodeURIComponent(role)}`,
+        { method: "PUT" },
+      );
 
       if (!res.ok) throw new Error("No se pudo guardar tu elección");
 
