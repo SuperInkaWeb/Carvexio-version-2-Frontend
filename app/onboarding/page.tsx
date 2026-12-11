@@ -32,7 +32,8 @@ export default function OnboardingPage() {
   };
 
   const handleBack = () => {
-    window.location.href = "/auth/logout?returnTo=" + encodeURIComponent("http://localhost:3000");
+    // Usa el origen actual para que funcione igual en local y en producción.
+    window.location.href = "/auth/logout?returnTo=" + encodeURIComponent(window.location.origin);
   };
 
   if (isLoading) return null;
