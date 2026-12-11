@@ -13,17 +13,18 @@ export default function OnboardingPage() {
       setSelecting(role);
       setError(null);
 
-      const res = await fetch("/api/auth/set-role", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
-      });
+      // La escritura del rol la hace el backend (fuente de verdad en Auth0);
+      // el proxy /api/backend adjunta el token de acceso automáticamente.
+      const res = await fetch(
+        `/api/backend/users/me/role?role=${encodeURIComponent(role)}`,
+        { method: "PUT" },
+      );
 
       if (!res.ok) throw new Error("No se pudo guardar tu elección");
 
       // Redirigir directo al dashboard correcto (forzando re-login para refrescar el token)
       const returnTo = role === "EMPRESA" ? "/empresa/dashboard" : "/cliente/dashboard";
-      window.location.href = `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
+      window.location.href = `/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al procesar");
       setSelecting(null);
@@ -31,7 +32,8 @@ export default function OnboardingPage() {
   };
 
   const handleBack = () => {
-    window.location.href = "/api/auth/logout?returnTo=" + encodeURIComponent("http://localhost:3000");
+    // Usa el origen actual para que funcione igual en local y en producción.
+    window.location.href = "/auth/logout?returnTo=" + encodeURIComponent(window.location.origin);
   };
 
   if (isLoading) return null;
