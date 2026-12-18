@@ -29,13 +29,31 @@ export type TeamMember = {
   owner: boolean;
 };
 
+export type Invitation = {
+  id: number;
+  email: string;
+  role: TeamRole;
+  status: "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+  expiresAt: string;
+};
+
 export type TeamApi = {
+  listInvitations: () => Promise<Invitation[]>;
+  invite: (email: string, role: TeamRole) => Promise<void>;
+  revokeInvitation: (invitationId: number) => Promise<void>;
   listMembers: () => Promise<TeamMember[]>;
   changeRole: (userId: number, role: TeamRole) => Promise<void>;
   removeMember: (userId: number) => Promise<void>;
 };
 
 export const teamApi: TeamApi = {
+  listInvitations: () => apiFetch<Invitation[]>("/team/invitations"),
+  invite: async (email, role) => {
+    await apiFetch("/team/invitations", { method: "POST", body: JSON.stringify({ email, role }) });
+  },
+  revokeInvitation: async (invitationId) => {
+    await apiFetch(`/team/invitations/${invitationId}`, { method: "DELETE" });
+  },
   listMembers: () => apiFetch<TeamMember[]>("/team/members"),
   changeRole: async (userId, role) => {
     await apiFetch(`/team/members/${userId}/role`, { method: "PUT", body: JSON.stringify({ role }) });
