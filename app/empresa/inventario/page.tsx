@@ -18,18 +18,29 @@ type ParsedProductItem = {
 import { Branch, Product } from "../shared";
 import { useBranch } from "../context/BranchContext";
 
+// Sin minimo propio, un producto se considera con stock bajo a partir de 5 unidades (igual que el backend).
+const DEFAULT_LOW_STOCK = 5;
+
+function isLowStock(p: Product): boolean {
+  const limit = p.minStock ?? DEFAULT_LOW_STOCK;
+  return (p.stock ?? 0) <= limit;
+}
+
 export default function EmpresaInventarioPage() {
   const { selectedBranch } = useBranch();
   const [products, setProducts] = useState<Product[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showLowStock, setShowLowStock] = useState(false);
 
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] = useState("");
   const [formBrand, setFormBrand] = useState("");
   const [formPrice, setFormPrice] = useState("");
   const [formStock, setFormStock] = useState("");
+  const [formMinStock, setFormMinStock] = useState("");
+  const [formMaxStock, setFormMaxStock] = useState("");
   const [formLocalId, setFormLocalId] = useState<number | null>(null);
   const [formIgv, setFormIgv] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -94,6 +105,8 @@ export default function EmpresaInventarioPage() {
     setFormBrand("");
     setFormPrice("");
     setFormStock("");
+    setFormMinStock("");
+    setFormMaxStock("");
     setFormIgv(false);
     setFormLocalId(selectedBranch?.id ?? (branches[0]?.id ?? null));
     setPhoto(null);
@@ -204,6 +217,8 @@ export default function EmpresaInventarioPage() {
     setFormBrand(p.brand || "");
     setFormPrice(p.price?.toString() || "");
     setFormStock(p.stock?.toString() || "");
+    setFormMinStock(p.minStock?.toString() || "");
+    setFormMaxStock(p.maxStock?.toString() || "");
     setFormIgv(p.igv || false);
     setFormLocalId(selectedBranch ? selectedBranch.id : (p.localId ?? (branches[0]?.id ?? null)));
     setPhotoPreview(p.photoUrl || null);
@@ -231,6 +246,8 @@ export default function EmpresaInventarioPage() {
         brand: formBrand,
         price: parseFloat(formPrice),
         stock: parseInt(formStock, 10),
+        ...(formMinStock !== "" ? { minStock: parseInt(formMinStock, 10) } : {}),
+        ...(formMaxStock !== "" ? { maxStock: parseInt(formMaxStock, 10) } : {}),
         igv: formIgv,
         localId: targetLocalId,
       };
@@ -289,7 +306,7 @@ export default function EmpresaInventarioPage() {
     }
   };
 
-  const lowStock = products.filter(p => (p.stock ?? 0) <= 5);
+  const lowStock = products.filter(isLowStock);
 
   return (
     <>
@@ -477,7 +494,7 @@ export default function EmpresaInventarioPage() {
                       </select>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-4">
                     <div>
                       <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Precio (S/)</label>
                       <input required type="number" step="0.01" min="0" value={formPrice} onChange={e => setFormPrice(e.target.value)} placeholder="0.00"
@@ -488,10 +505,20 @@ export default function EmpresaInventarioPage() {
                       <input required type="number" min="0" value={formStock} onChange={e => setFormStock(e.target.value)} placeholder="10"
                         className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition" />
                     </div>
+                    <div>
+                      <label title="Se avisa cuando el stock llega a este número" className="block whitespace-nowrap text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Stock Mínimo</label>
+                      <input type="number" min="0" value={formMinStock} onChange={e => setFormMinStock(e.target.value)} placeholder="5"
+                        className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition" />
+                    </div>
+                    <div>
+                      <label title="Hasta cuánto conviene tener en almacén" className="block whitespace-nowrap text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Stock Máximo</label>
+                      <input type="number" min="0" value={formMaxStock} onChange={e => setFormMaxStock(e.target.value)} placeholder="50"
+                        className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition" />
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-4">
+                <div className="flex flex-col gap-4">
                   <div>
                     <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">Imagen Referencial</label>
                     <div className="flex items-center gap-3 mb-3">
@@ -519,7 +546,7 @@ export default function EmpresaInventarioPage() {
                     </label>
                   </div>
 
-                  <div className="pt-2">
+                  <div className="mt-auto">
                     <button type="submit" disabled={adding}
                       className="w-full h-11 rounded-xl bg-blue-600 text-white text-sm font-black uppercase tracking-widest hover:bg-blue-500 transition shadow-lg shadow-blue-600/20 disabled:opacity-60">
                       {adding ? "Guardando..." : (editingId ? "Actualizar Producto" : "Registrar Producto")}
@@ -538,14 +565,26 @@ export default function EmpresaInventarioPage() {
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></svg>
               </div>
               <div className="flex-1">
-                <div className="text-rose-800 font-bold text-sm mb-1">{lowStock.length} productos con stock crítico (≤5)</div>
-                <div className="flex flex-wrap gap-2">
-                  {lowStock.map(p => (
-                    <span key={p.id} className="text-[10px] font-black uppercase tracking-wide bg-white/50 text-rose-700 px-2.5 py-1 rounded-lg border border-rose-200/50">
-                      {p.name} ({p.stock})
-                    </span>
-                  ))}
-                </div>
+                <button type="button" onClick={() => setShowLowStock(v => !v)} aria-expanded={showLowStock}
+                  className="w-full h-10 flex items-center justify-between gap-3 text-left">
+                  <span className="text-rose-800 font-bold text-sm">{lowStock.length} {lowStock.length === 1 ? "producto con stock bajo" : "productos con stock bajo"}</span>
+                  <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-rose-700">
+                    {showLowStock ? "Ocultar" : "Ver detalle"}
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${showLowStock ? "rotate-180" : ""}`}><polyline points="6 9 12 15 18 9" /></svg>
+                  </span>
+                </button>
+                {showLowStock && (
+                  <div className="mt-3 max-h-64 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-2">
+                    {lowStock.map(p => (
+                      <div key={p.id} className="flex items-center justify-between gap-3 bg-white/50 px-3 py-2 rounded-xl border border-rose-200/50">
+                        <span className="text-xs font-bold text-rose-800 truncate">{p.name}</span>
+                        <span className="shrink-0 text-[10px] font-black uppercase tracking-wide text-rose-700">
+                          Stock {p.stock}{p.minStock != null ? ` · mín ${p.minStock}` : ""}{p.reorderQuantity ? ` · reponer ${p.reorderQuantity}` : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -595,18 +634,23 @@ export default function EmpresaInventarioPage() {
                       <td className="px-6 py-4 font-black text-slate-900">S/ {(p.price ?? 0).toFixed(2)}</td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <span className={`text-base font-black ${(p.stock ?? 0) <= 5 ? "text-rose-600" : "text-slate-900"}`}>
+                          <span className={`text-base font-black ${isLowStock(p) ? "text-rose-600" : "text-slate-900"}`}>
                             {p.stock}
                           </span>
                           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">u.</span>
                         </div>
+                        {(p.minStock != null || p.maxStock != null) && (
+                          <div className="mt-0.5 text-[10px] font-bold text-slate-400">
+                            {p.minStock != null ? `Mín ${p.minStock}` : ""}{p.minStock != null && p.maxStock != null ? " · " : ""}{p.maxStock != null ? `Máx ${p.maxStock}` : ""}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10px] font-black uppercase tracking-widest border ${(p.stock ?? 0) <= 5
+                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10px] font-black uppercase tracking-widest border ${isLowStock(p)
                           ? "bg-rose-50 text-rose-700 border-rose-100"
                           : "bg-emerald-50 text-emerald-700 border-emerald-100"
                           }`}>
-                          {(p.stock ?? 0) <= 5 ? "Stock Bajo" : "Disponible"}
+                          {isLowStock(p) ? "Stock Bajo" : "Disponible"}
                         </span>
                         {p.igv && (
                           <span className="block mt-1 text-[9px] font-black uppercase tracking-widest text-blue-600 bg-blue-50/50 rounded inline-block px-1.5 border border-blue-100">

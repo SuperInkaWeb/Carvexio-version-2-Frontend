@@ -91,6 +91,9 @@ export type Product = {
   brand?: string | null;
   price?: number | null;
   stock?: number | null;
+  minStock?: number | null;
+  maxStock?: number | null;
+  reorderQuantity?: number | null;
   supplier?: string | null;
   photoUrl?: string | null;
   igv?: boolean | null;
