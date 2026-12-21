@@ -46,6 +46,15 @@ export type TeamApi = {
   removeMember: (userId: number) => Promise<void>;
 };
 
+// El invitado acepta con el token que le llego por correo. El backend lo deja
+// como miembro ACTIVE y devuelve su registro con el rol asignado.
+export function acceptInvitation(token: string): Promise<TeamMember> {
+  return apiFetch<TeamMember>("/invitations/accept", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
 export const teamApi: TeamApi = {
   listInvitations: () => apiFetch<Invitation[]>("/team/invitations"),
   invite: async (email, role) => {
